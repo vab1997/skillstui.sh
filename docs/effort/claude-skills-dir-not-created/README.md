@@ -1,6 +1,6 @@
 # Effort — `.claude/skills` never created on a fresh project
 
-- **Status:** ticket 01 done — the reported bug is fixed; ticket 02 open
+- **Status:** complete — both tickets done
 - **Branch:** `fix/claude-skills-dir-not-created`
 - **Started:** 2026-07-21
 
@@ -33,12 +33,13 @@ Vocabulary used throughout: [Glossary](../../glossary.md).
 | #                                                        | Ticket                                     | Blocked by | Status         |
 | -------------------------------------------------------- | ------------------------------------------ | ---------- | -------------- |
 | [01](issues/01-precreate-agent-root-dirs.md)               | Pre-create agent root directories          | —          | done            |
-| [02](issues/02-warn-when-skill-misses-a-selected-agent.md) | Warn when a skill misses a selected agent  | 01         | ready-for-agent |
+| [02](issues/02-warn-when-skill-misses-a-selected-agent.md) | Warn when a skill misses a selected agent  | 01         | done            |
 
-Frontier: **02**. Ticket 01 closed the reported bug — a fresh project that ticks
-Claude Code now gets `.claude/skills/<skill>`, verified end-to-end against the
-real install path. Ticket 02 is what stops the same class of failure from ever
-being silent again.
+Both done. Ticket 01 closed the reported bug — a fresh project that ticks Claude
+Code now gets `.claude/skills/<skill>`. Ticket 02 makes the same class of failure
+impossible to miss: the warning was verified against the *real* bug by installing
+two skills concurrently with the pre-create step disabled, which warns for Claude
+Code on both, and again with it enabled, which is silent.
 
 ## How this effort was charted
 

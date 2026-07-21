@@ -7,6 +7,7 @@ import {
   COLOR_GREEN,
   COLOR_RED,
   COLOR_WHITE,
+  COLOR_YELLOW,
   EXIT_DELAY_MS,
 } from '../constants.ts'
 import { UNIVERSAL_AGENTS, type Agent } from './agents.ts'
@@ -16,16 +17,24 @@ import {
   extractInstallError,
   generateInstallCommand,
   truncateLine,
+  verifyAgentInstall,
 } from './utils.ts'
 
 const CONCURRENCY = 5
 
-type SkillStatus = 'pending' | 'installing' | 'success' | 'failed'
+type SkillStatus =
+  | 'pending'
+  | 'installing'
+  | 'success'
+  | 'warning'
+  | 'failed'
 
 interface SkillState {
   name: string
   status: SkillStatus
   error?: string
+  /** Display labels of the selected agents that did not receive the skill. */
+  missingAgents?: string[]
 }
 
 function getNpxCommand() {
@@ -72,7 +81,11 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
     skills.map((s) => ({ name: s.name, status: 'pending' })),
   )
   const [isDone, setIsDone] = useState(false)
-  const [summary, setSummary] = useState({ installed: 0, failed: 0 })
+  const [summary, setSummary] = useState({
+    installed: 0,
+    warned: 0,
+    failed: 0,
+  })
 
   useEffect(() => {
     const additional = [...additionalAgents.values()]
@@ -93,15 +106,26 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
 
         const result = await installSkill(skill, allAgents)
 
+        // A skip is reported as a success by the CLI, so check the skill really
+        // landed everywhere it was meant to. Never runs on a real failure.
+        const missing = result.success
+          ? verifyAgentInstall(skill, additional)
+          : []
+
         setSkillStates((prev) =>
           prev.map((s, i) =>
             i === idx
               ? {
                   ...s,
-                  status: result.success ? 'success' : 'failed',
+                  status: !result.success
+                    ? 'failed'
+                    : missing.length > 0
+                      ? 'warning'
+                      : 'success',
                   error: result.success
                     ? undefined
                     : extractInstallError(result.output),
+                  missingAgents: missing.map((a) => a.label),
                 }
               : s,
           ),
@@ -117,8 +141,9 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
     Promise.all(workers).then(() => {
       setSkillStates((prev) => {
         const installed = prev.filter((s) => s.status === 'success').length
+        const warned = prev.filter((s) => s.status === 'warning').length
         const failed = prev.filter((s) => s.status === 'failed').length
-        setSummary({ installed, failed })
+        setSummary({ installed, warned, failed })
         setIsDone(true)
         return prev
       })
@@ -170,6 +195,18 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
               </Text>
             )
           }
+          if (s.status === 'warning') {
+            return (
+              <Text key={i} color={COLOR_YELLOW}>
+                {'   ⚠ '}
+                {s.name}
+                <Text dimColor>
+                  {' — installed, but not linked for '}
+                  {truncateLine((s.missingAgents ?? []).join(', '), 40)}
+                </Text>
+              </Text>
+            )
+          }
           return (
             <Text key={i} color={COLOR_RED}>
               {'   ✘ '}
@@ -184,8 +221,17 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
       </Box>
 
       {isDone && (
-        <Text color={summary.failed > 0 ? COLOR_RED : COLOR_GREEN}>
+        <Text
+          color={
+            summary.failed > 0
+              ? COLOR_RED
+              : summary.warned > 0
+                ? COLOR_YELLOW
+                : COLOR_GREEN
+          }
+        >
           {summary.installed} installed
+          {summary.warned > 0 ? `, ${summary.warned} with warnings` : ''}
           {summary.failed > 0 ? `, ${summary.failed} failed` : ''}
         </Text>
       )}

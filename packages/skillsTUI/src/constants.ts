@@ -13,6 +13,7 @@ export const COLOR_GREEN = '#00FF88'
 export const COLOR_GRAY = '#888888'
 export const COLOR_WHITE = '#FFFFFF'
 export const COLOR_RED = '#FF4444'
+export const COLOR_YELLOW = '#FFB020'
 export const COLOR_BLUE = '#006efe'
 
 /** UI patterns */

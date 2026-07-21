@@ -32,21 +32,21 @@ Context: [Spec 0001](../spec.md),
 
 **Blocked by:** 01 — Pre-create agent root directories before installing.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The shared UI utils module exposes a function returning the agents that did not receive a given skill; an empty result means fully verified.
-- [ ] The function uses the agent's full skills directory from `hint`, not the root segment used for directory creation.
-- [ ] The on-disk name derivation mirrors the CLI's normaliser: lowercase, non-`[a-z0-9._]` runs collapsed to `-`, leading and trailing `.`/`-` stripped, truncated to 255 characters.
-- [ ] Canonical present and agent present reports nothing.
-- [ ] Canonical present and agent missing reports that agent.
-- [ ] Canonical missing reports nothing, regardless of the agent's state.
-- [ ] With several agents and only some missing, exactly the missing ones are reported.
-- [ ] A skill name requiring normalisation resolves to the right on-disk name.
-- [ ] The install panel's per-skill state gains a warning status carrying the display labels of the agents that missed out.
-- [ ] The warning status is reached only when the install itself reported success and verification returned a non-empty set.
-- [ ] A failed install stays failed and keeps its existing extracted error message; verification never runs on it and never upgrades or downgrades a real failure.
-- [ ] The warning row is rendered distinctly from both success and failure, and names the affected agents.
-- [ ] The completion summary counts warned skills separately from installed and failed.
-- [ ] Tests live in the existing utils test file, assert on real directories in a temporary directory, and mock no filesystem module. There is one test per row of the truth table.
-- [ ] The install panel component itself is not tested — no new test seam is opened.
-- [ ] `bun test` and `bun run typecheck` pass in the TUI package.
+- [x] The shared UI utils module exposes a function returning the agents that did not receive a given skill; an empty result means fully verified.
+- [x] The function uses the agent's full skills directory from `hint`, not the root segment used for directory creation.
+- [x] The on-disk name derivation mirrors the CLI's normaliser: lowercase, non-`[a-z0-9._]` runs collapsed to `-`, leading and trailing `.`/`-` stripped, truncated to 255 characters.
+- [x] Canonical present and agent present reports nothing.
+- [x] Canonical present and agent missing reports that agent.
+- [x] Canonical missing reports nothing, regardless of the agent's state.
+- [x] With several agents and only some missing, exactly the missing ones are reported.
+- [x] A skill name requiring normalisation resolves to the right on-disk name.
+- [x] The install panel's per-skill state gains a warning status carrying the display labels of the agents that missed out.
+- [x] The warning status is reached only when the install itself reported success and verification returned a non-empty set.
+- [x] A failed install stays failed and keeps its existing extracted error message; verification never runs on it and never upgrades or downgrades a real failure.
+- [x] The warning row is rendered distinctly from both success and failure, and names the affected agents.
+- [x] The completion summary counts warned skills separately from installed and failed.
+- [x] Tests live in the existing utils test file, assert on real directories in a temporary directory, and mock no filesystem module. There is one test per row of the truth table.
+- [x] The install panel component itself is not tested — no new test seam is opened.
+- [x] `bun test` and `bun run typecheck` pass in the TUI package.

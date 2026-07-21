@@ -4,6 +4,10 @@ export type Agent = {
   hint: string
 }
 
+// Where the `skills` CLI writes the actual skill files. Universal agents read
+// from here directly; additional agents get a symlink back to it.
+export const CANONICAL_SKILLS_DIR = '.agents/skills'
+
 // Always included — passed as explicit -a flags to prevent CLI auto-detection
 export const UNIVERSAL_AGENTS: Agent[] = [
   { value: 'amp', label: 'Amp', hint: '.agents/skills/' },

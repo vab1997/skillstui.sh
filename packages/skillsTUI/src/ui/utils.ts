@@ -1,7 +1,11 @@
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { UNIVERSAL_AGENTS, type Agent } from './agents'
+import {
+  CANONICAL_SKILLS_DIR,
+  UNIVERSAL_AGENTS,
+  type Agent,
+} from './agents'
 import type { Skill } from './types'
 
 // An agent's `hint` is its full skills directory ('.claude/skills/'); its root
@@ -27,6 +31,37 @@ export function ensureAgentDirs(agents: Agent[], cwd = process.cwd()): void {
       // Ignored — the install proceeds, and verification reports what's missing.
     }
   }
+}
+
+// Mirrors the `skills` CLI's own normaliser, which decides the on-disk
+// directory name for an installed skill.
+function toSkillDirName(name: string): string {
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9._]+/g, '-')
+      .replace(/^[.\-]+|[.\-]+$/g, '')
+      .substring(0, 255) || 'unnamed-skill'
+  )
+}
+
+// Returns the agents that did not receive `skill` — empty means fully verified.
+//
+// The CLI names the on-disk directory after the *fetched* skill's own metadata,
+// while we only hold the registry name, so a derived name can be wrong. Checking
+// the canonical and agent paths under that same derived name makes a wrong guess
+// harmless: if the name is wrong the canonical entry is missing too, and we stay
+// silent rather than warn about an install that actually worked.
+export function verifyAgentInstall(
+  skill: Skill,
+  agents: Agent[],
+  cwd = process.cwd(),
+): Agent[] {
+  const dirName = toSkillDirName(skill.name)
+
+  if (!existsSync(join(cwd, CANONICAL_SKILLS_DIR, dirName))) return []
+
+  return agents.filter((a) => !existsSync(join(cwd, a.hint, dirName)))
 }
 
 export function generateInstallCommand(skill: Skill, agents: Agent[]): string {

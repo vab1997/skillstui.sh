@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   mkdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,7 +20,9 @@ import {
   generateInstallCommand,
   getAgentRootDirs,
   truncateLine,
+  verifyAgentInstall,
 } from '../src/ui/utils'
+import { CANONICAL_SKILLS_DIR } from '../src/ui/agents'
 
 const agent = (value: string, hint: string): Agent => ({
   value,
@@ -198,6 +201,85 @@ describe('ensureAgentDirs', () => {
     writeFileSync(notADir, 'not a directory')
 
     expect(() => ensureAgentDirs([CLAUDE_CODE], notADir)).not.toThrow()
+  })
+})
+
+describe('verifyAgentInstall', () => {
+  let cwd: string
+
+  const skillNamed = (name: string): Skill => ({ ...mockSkill, name })
+
+  /** Creates `<dir>/<name>` under the temp project, e.g. '.agents/skills'. */
+  const seed = (dir: string, name: string) =>
+    mkdirSync(join(cwd, dir, name), { recursive: true })
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'skillstui-verify-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  test('reports nothing when the canonical and agent entries both exist', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    seed('.claude/skills', 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports nothing when the agent entry is a symlink to the canonical copy', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    mkdirSync(join(cwd, '.claude/skills'), { recursive: true })
+    symlinkSync(
+      join(cwd, CANONICAL_SKILLS_DIR, 'test-skill'),
+      join(cwd, '.claude/skills/test-skill'),
+    )
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports the agent when the canonical entry exists but the agent entry does not', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([
+      CLAUDE_CODE,
+    ])
+  })
+
+  test('reports nothing when the canonical entry is missing, whatever the agent state', () => {
+    // A missing canonical entry means the derived on-disk name is wrong, not
+    // that the install failed — staying silent is what prevents false warnings.
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+
+    seed('.claude/skills', 'test-skill')
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports exactly the agents that missed out', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    seed('.claude/skills', 'test-skill')
+    seed('skills', 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE, WINDSURF, OPENCLAW], cwd))
+      .toEqual([WINDSURF])
+  })
+
+  test('resolves a skill name that needs normalising to its on-disk name', () => {
+    const skill = skillNamed('My Skill!')
+    seed(CANONICAL_SKILLS_DIR, 'my-skill')
+    seed('.claude/skills', 'my-skill')
+
+    expect(verifyAgentInstall(skill, [CLAUDE_CODE], cwd)).toEqual([])
+
+    rmSync(join(cwd, '.claude/skills/my-skill'), { recursive: true })
+    expect(verifyAgentInstall(skill, [CLAUDE_CODE], cwd)).toEqual([CLAUDE_CODE])
+  })
+
+  test('reports nothing when no agents are given', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [], cwd)).toEqual([])
   })
 })
 
