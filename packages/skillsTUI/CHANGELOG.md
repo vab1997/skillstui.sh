@@ -5,6 +5,28 @@ All notable changes to skillsTUI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Skills installed into a fresh project never reached the selected additional agents — only `.agents/skills` was created, so ticking Claude Code left no `.claude/skills` and Claude Code could not see the skills. The `skills` CLI skips an additional agent's symlink when that agent's root directory does not already exist, and its GitHub-URL install path lacks the `claude-code` exception its local path has. skillsTUI now creates the root directory of every selected additional agent once, before the install workers start
+
+### Added
+
+- Post-install verification — after each successful install, skillsTUI checks the skill actually landed in every selected additional agent's directory
+- `warning` install status — a skill that installed canonically but did not reach an agent now shows a distinct amber row naming the agents that missed out, instead of a green tick. The completion summary counts warned skills separately (`2 installed, 1 with warnings`) so the installed count never overstates what landed
+- `getAgentRootDirs`, `ensureAgentDirs` and `verifyAgentInstall` utilities, derived from each agent's existing `hint` so there is no second list of directory paths to keep in sync
+
+### Changed
+
+- `CANONICAL_SKILLS_DIR` is now the single source of truth for `.agents/skills`; every universal agent's `hint` derives from it
+
+## [0.2.13] - 2026-06-15
+
+### Fixed
+
+- `kimi-cli` agent value was wrong, which made the CLI reject the whole agent list and break every skill install — corrected to `kimi-code-cli`
+
 ## [0.2.12] - 2026-04-14
 
 ### Added
