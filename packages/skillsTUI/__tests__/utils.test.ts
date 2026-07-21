@@ -9,7 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Agent } from '../src/ui/agents'
+import { CANONICAL_SKILLS_DIR, type Agent } from '../src/ui/agents'
 import type { Skill } from '../src/ui/types'
 import {
   clampTextToLines,
@@ -22,7 +22,6 @@ import {
   truncateLine,
   verifyAgentInstall,
 } from '../src/ui/utils'
-import { CANONICAL_SKILLS_DIR } from '../src/ui/agents'
 
 const agent = (value: string, hint: string): Agent => ({
   value,

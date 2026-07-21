@@ -37,6 +37,11 @@ interface SkillState {
   missingAgents?: string[]
 }
 
+function resolveStatus(success: boolean, missingCount: number): SkillStatus {
+  if (!success) return 'failed'
+  return missingCount > 0 ? 'warning' : 'success'
+}
+
 function getNpxCommand() {
   return process.platform === 'win32' ? 'npx.cmd' : 'npx'
 }
@@ -117,11 +122,7 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
             i === idx
               ? {
                   ...s,
-                  status: !result.success
-                    ? 'failed'
-                    : missing.length > 0
-                      ? 'warning'
-                      : 'success',
+                  status: resolveStatus(result.success, missing.length),
                   error: result.success
                     ? undefined
                     : extractInstallError(result.output),
