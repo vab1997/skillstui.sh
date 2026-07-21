@@ -4,21 +4,27 @@ export type Agent = {
   hint: string
 }
 
+// Where the `skills` CLI writes the actual skill files. Universal agents read
+// from here directly; additional agents get a symlink back to it.
+export const CANONICAL_SKILLS_DIR = '.agents/skills'
+
+const CANONICAL_HINT = `${CANONICAL_SKILLS_DIR}/`
+
 // Always included — passed as explicit -a flags to prevent CLI auto-detection
 export const UNIVERSAL_AGENTS: Agent[] = [
-  { value: 'amp', label: 'Amp', hint: '.agents/skills/' },
-  { value: 'antigravity', label: 'Antigravity', hint: '.agents/skills/' },
-  { value: 'cline', label: 'Cline', hint: '.agents/skills/' },
-  { value: 'codex', label: 'Codex', hint: '.agents/skills/' },
-  { value: 'cursor', label: 'Cursor', hint: '.agents/skills/' },
-  { value: 'deepagents', label: 'Deep Agents', hint: '.agents/skills/' },
-  { value: 'firebender', label: 'Firebender', hint: '.agents/skills/' },
-  { value: 'gemini-cli', label: 'Gemini CLI', hint: '.agents/skills/' },
-  { value: 'github-copilot', label: 'GitHub Copilot', hint: '.agents/skills/' },
-  { value: 'kimi-code-cli', label: 'Kimi Code CLI', hint: '.agents/skills/' },
-  { value: 'opencode', label: 'OpenCode', hint: '.agents/skills/' },
-  { value: 'replit', label: 'Replit', hint: '.agents/skills/' },
-  { value: 'warp', label: 'Warp', hint: '.agents/skills/' },
+  { value: 'amp', label: 'Amp', hint: CANONICAL_HINT },
+  { value: 'antigravity', label: 'Antigravity', hint: CANONICAL_HINT },
+  { value: 'cline', label: 'Cline', hint: CANONICAL_HINT },
+  { value: 'codex', label: 'Codex', hint: CANONICAL_HINT },
+  { value: 'cursor', label: 'Cursor', hint: CANONICAL_HINT },
+  { value: 'deepagents', label: 'Deep Agents', hint: CANONICAL_HINT },
+  { value: 'firebender', label: 'Firebender', hint: CANONICAL_HINT },
+  { value: 'gemini-cli', label: 'Gemini CLI', hint: CANONICAL_HINT },
+  { value: 'github-copilot', label: 'GitHub Copilot', hint: CANONICAL_HINT },
+  { value: 'kimi-code-cli', label: 'Kimi Code CLI', hint: CANONICAL_HINT },
+  { value: 'opencode', label: 'OpenCode', hint: CANONICAL_HINT },
+  { value: 'replit', label: 'Replit', hint: CANONICAL_HINT },
+  { value: 'warp', label: 'Warp', hint: CANONICAL_HINT },
 ]
 
 // Require explicit -a flag when selected

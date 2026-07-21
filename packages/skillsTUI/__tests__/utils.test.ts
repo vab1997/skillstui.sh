@@ -1,14 +1,40 @@
-import { describe, expect, test } from 'bun:test'
-import type { Agent } from '../src/ui/agents'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { CANONICAL_SKILLS_DIR, type Agent } from '../src/ui/agents'
 import type { Skill } from '../src/ui/types'
 import {
   clampTextToLines,
   chunkArray,
+  ensureAgentDirs,
   extractInstallError,
   formatInstallCount,
   generateInstallCommand,
+  getAgentRootDirs,
   truncateLine,
+  verifyAgentInstall,
 } from '../src/ui/utils'
+
+const agent = (value: string, hint: string): Agent => ({
+  value,
+  label: value,
+  hint,
+})
+
+const CLAUDE_CODE = agent('claude-code', '.claude/skills/')
+const WINDSURF = agent('windsurf', '.windsurf/skills/')
+// OpenClaw is the only agent whose whole skills dir is a single segment.
+const OPENCLAW = agent('openclaw', 'skills/')
+// Not offered by skillsTUI today, but the `skills` CLI has agents nested deeper.
+const TABNINE = agent('tabnine-cli', '.tabnine/agent/skills/')
 
 const mockSkill: Skill = {
   id: 'test-skill',
@@ -99,6 +125,160 @@ describe('clampTextToLines', () => {
     expect(clampTextToLines('supercalifragilistico', 5, 2)).toBe(
       'super\nca...',
     )
+  })
+})
+
+describe('getAgentRootDirs', () => {
+  test('derives the root directory from a dotted skills dir', () => {
+    expect(getAgentRootDirs([CLAUDE_CODE])).toEqual(['.claude'])
+  })
+
+  test('derives the root for an agent whose skills dir is a single segment', () => {
+    expect(getAgentRootDirs([OPENCLAW])).toEqual(['skills'])
+  })
+
+  test('derives the root for a deeply nested skills dir', () => {
+    expect(getAgentRootDirs([TABNINE])).toEqual(['.tabnine'])
+  })
+
+  test('deduplicates agents sharing a root directory', () => {
+    const trae = agent('trae', '.trae/skills/')
+    const traeCn = agent('trae-cn', '.trae/skills/')
+    expect(getAgentRootDirs([trae, traeCn])).toEqual(['.trae'])
+  })
+
+  test('returns nothing for an empty agent list', () => {
+    expect(getAgentRootDirs([])).toEqual([])
+  })
+})
+
+describe('ensureAgentDirs', () => {
+  let cwd: string
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'skillstui-ensure-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  test('creates the root directory for a selected agent', () => {
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+  })
+
+  test('creates a root directory for every selected agent', () => {
+    ensureAgentDirs([CLAUDE_CODE, WINDSURF, OPENCLAW], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+    expect(existsSync(join(cwd, '.windsurf'))).toBe(true)
+    expect(existsSync(join(cwd, 'skills'))).toBe(true)
+  })
+
+  test('leaves an existing directory and its contents untouched', () => {
+    mkdirSync(join(cwd, '.claude'), { recursive: true })
+    writeFileSync(join(cwd, '.claude', 'settings.json'), '{}')
+
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+
+    expect(existsSync(join(cwd, '.claude', 'settings.json'))).toBe(true)
+  })
+
+  test('creates nothing when no agents are selected', () => {
+    ensureAgentDirs([], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(false)
+  })
+
+  test('is idempotent across repeated calls', () => {
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+  })
+
+  test('does not throw when a directory cannot be created', () => {
+    const notADir = join(cwd, 'file.txt')
+    writeFileSync(notADir, 'not a directory')
+
+    expect(() => ensureAgentDirs([CLAUDE_CODE], notADir)).not.toThrow()
+  })
+})
+
+describe('verifyAgentInstall', () => {
+  let cwd: string
+
+  const skillNamed = (name: string): Skill => ({ ...mockSkill, name })
+
+  /** Creates `<dir>/<name>` under the temp project, e.g. '.agents/skills'. */
+  const seed = (dir: string, name: string) =>
+    mkdirSync(join(cwd, dir, name), { recursive: true })
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'skillstui-verify-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  test('reports nothing when the canonical and agent entries both exist', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    seed('.claude/skills', 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports nothing when the agent entry is a symlink to the canonical copy', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    mkdirSync(join(cwd, '.claude/skills'), { recursive: true })
+    symlinkSync(
+      join(cwd, CANONICAL_SKILLS_DIR, 'test-skill'),
+      join(cwd, '.claude/skills/test-skill'),
+    )
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports the agent when the canonical entry exists but the agent entry does not', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([
+      CLAUDE_CODE,
+    ])
+  })
+
+  test('reports nothing when the canonical entry is missing, whatever the agent state', () => {
+    // A missing canonical entry means the derived on-disk name is wrong, not
+    // that the install failed — staying silent is what prevents false warnings.
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+
+    seed('.claude/skills', 'test-skill')
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE], cwd)).toEqual([])
+  })
+
+  test('reports exactly the agents that missed out', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+    seed('.claude/skills', 'test-skill')
+    seed('skills', 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [CLAUDE_CODE, WINDSURF, OPENCLAW], cwd))
+      .toEqual([WINDSURF])
+  })
+
+  test('resolves a skill name that needs normalising to its on-disk name', () => {
+    const skill = skillNamed('My Skill!')
+    seed(CANONICAL_SKILLS_DIR, 'my-skill')
+    seed('.claude/skills', 'my-skill')
+
+    expect(verifyAgentInstall(skill, [CLAUDE_CODE], cwd)).toEqual([])
+
+    rmSync(join(cwd, '.claude/skills/my-skill'), { recursive: true })
+    expect(verifyAgentInstall(skill, [CLAUDE_CODE], cwd)).toEqual([CLAUDE_CODE])
+  })
+
+  test('reports nothing when no agents are given', () => {
+    seed(CANONICAL_SKILLS_DIR, 'test-skill')
+
+    expect(verifyAgentInstall(mockSkill, [], cwd)).toEqual([])
   })
 })
 
