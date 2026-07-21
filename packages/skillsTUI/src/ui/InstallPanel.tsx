@@ -12,6 +12,7 @@ import {
 import { UNIVERSAL_AGENTS, type Agent } from './agents.ts'
 import type { Skill } from './types.ts'
 import {
+  ensureAgentDirs,
   extractInstallError,
   generateInstallCommand,
   truncateLine,
@@ -74,7 +75,12 @@ export function InstallPanel({ skills, additionalAgents }: Props) {
   const [summary, setSummary] = useState({ installed: 0, failed: 0 })
 
   useEffect(() => {
-    const allAgents = [...UNIVERSAL_AGENTS, ...[...additionalAgents.values()]]
+    const additional = [...additionalAgents.values()]
+    const allAgents = [...UNIVERSAL_AGENTS, ...additional]
+
+    // Once, before any worker starts — the workers run concurrently against the
+    // same directories, and universal agents don't need this. See ensureAgentDirs.
+    ensureAgentDirs(additional)
 
     async function worker() {
       while (nextIdx.current < skills.length) {

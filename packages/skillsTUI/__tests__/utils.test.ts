@@ -1,14 +1,38 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Agent } from '../src/ui/agents'
 import type { Skill } from '../src/ui/types'
 import {
   clampTextToLines,
   chunkArray,
+  ensureAgentDirs,
   extractInstallError,
   formatInstallCount,
   generateInstallCommand,
+  getAgentRootDirs,
   truncateLine,
 } from '../src/ui/utils'
+
+const agent = (value: string, hint: string): Agent => ({
+  value,
+  label: value,
+  hint,
+})
+
+const CLAUDE_CODE = agent('claude-code', '.claude/skills/')
+const WINDSURF = agent('windsurf', '.windsurf/skills/')
+// OpenClaw is the only agent whose whole skills dir is a single segment.
+const OPENCLAW = agent('openclaw', 'skills/')
+// Not offered by skillsTUI today, but the `skills` CLI has agents nested deeper.
+const TABNINE = agent('tabnine-cli', '.tabnine/agent/skills/')
 
 const mockSkill: Skill = {
   id: 'test-skill',
@@ -99,6 +123,81 @@ describe('clampTextToLines', () => {
     expect(clampTextToLines('supercalifragilistico', 5, 2)).toBe(
       'super\nca...',
     )
+  })
+})
+
+describe('getAgentRootDirs', () => {
+  test('derives the root directory from a dotted skills dir', () => {
+    expect(getAgentRootDirs([CLAUDE_CODE])).toEqual(['.claude'])
+  })
+
+  test('derives the root for an agent whose skills dir is a single segment', () => {
+    expect(getAgentRootDirs([OPENCLAW])).toEqual(['skills'])
+  })
+
+  test('derives the root for a deeply nested skills dir', () => {
+    expect(getAgentRootDirs([TABNINE])).toEqual(['.tabnine'])
+  })
+
+  test('deduplicates agents sharing a root directory', () => {
+    const trae = agent('trae', '.trae/skills/')
+    const traeCn = agent('trae-cn', '.trae/skills/')
+    expect(getAgentRootDirs([trae, traeCn])).toEqual(['.trae'])
+  })
+
+  test('returns nothing for an empty agent list', () => {
+    expect(getAgentRootDirs([])).toEqual([])
+  })
+})
+
+describe('ensureAgentDirs', () => {
+  let cwd: string
+
+  beforeEach(() => {
+    cwd = mkdtempSync(join(tmpdir(), 'skillstui-ensure-'))
+  })
+
+  afterEach(() => {
+    rmSync(cwd, { recursive: true, force: true })
+  })
+
+  test('creates the root directory for a selected agent', () => {
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+  })
+
+  test('creates a root directory for every selected agent', () => {
+    ensureAgentDirs([CLAUDE_CODE, WINDSURF, OPENCLAW], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+    expect(existsSync(join(cwd, '.windsurf'))).toBe(true)
+    expect(existsSync(join(cwd, 'skills'))).toBe(true)
+  })
+
+  test('leaves an existing directory and its contents untouched', () => {
+    mkdirSync(join(cwd, '.claude'), { recursive: true })
+    writeFileSync(join(cwd, '.claude', 'settings.json'), '{}')
+
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+
+    expect(existsSync(join(cwd, '.claude', 'settings.json'))).toBe(true)
+  })
+
+  test('creates nothing when no agents are selected', () => {
+    ensureAgentDirs([], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(false)
+  })
+
+  test('is idempotent across repeated calls', () => {
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    ensureAgentDirs([CLAUDE_CODE], cwd)
+    expect(existsSync(join(cwd, '.claude'))).toBe(true)
+  })
+
+  test('does not throw when a directory cannot be created', () => {
+    const notADir = join(cwd, 'file.txt')
+    writeFileSync(notADir, 'not a directory')
+
+    expect(() => ensureAgentDirs([CLAUDE_CODE], notADir)).not.toThrow()
   })
 })
 

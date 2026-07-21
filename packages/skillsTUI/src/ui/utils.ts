@@ -1,6 +1,33 @@
 import { spawn } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { UNIVERSAL_AGENTS, type Agent } from './agents'
 import type { Skill } from './types'
+
+// An agent's `hint` is its full skills directory ('.claude/skills/'); its root
+// directory is the first segment ('.claude'). OpenClaw's whole skills dir is a
+// single segment ('skills'), so both collapse to the same path for it.
+export function getAgentRootDirs(agents: Agent[]): string[] {
+  const roots = agents
+    .map((a) => a.hint.split('/').filter(Boolean)[0])
+    .filter((root): root is string => Boolean(root))
+  return [...new Set(roots)]
+}
+
+// The `skills` CLI skips creating an additional agent's symlink when that
+// agent's root directory doesn't already exist, so installing into a fresh
+// project silently leaves out '.claude/skills' and friends. Creating the roots
+// up front satisfies that gate. Best-effort: a failure here must never block an
+// install. See docs/effort/claude-skills-dir-not-created/adr/0001.
+export function ensureAgentDirs(agents: Agent[], cwd = process.cwd()): void {
+  for (const root of getAgentRootDirs(agents)) {
+    try {
+      mkdirSync(join(cwd, root), { recursive: true })
+    } catch {
+      // Ignored — the install proceeds, and verification reports what's missing.
+    }
+  }
+}
 
 export function generateInstallCommand(skill: Skill, agents: Agent[]): string {
   const parts = skill.command.split(' ')
